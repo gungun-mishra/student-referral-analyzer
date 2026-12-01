@@ -7,13 +7,14 @@ import ContactReveal from '../components/ContactReveal';
 import StatusTracker from '../components/StatusTracker';
 import { STYLES, NEXT, ACTION_LABELS, ACTION_STYLE, statusLabel } from '../utils/status';
 
-const TABS = ['all', 'high', 'medium', 'low', 'incomplete'];
+const TABS = ['all', 'high', 'medium', 'low', 'incomplete', 'nojob'];
 const TAB_HINT = {
   all: 'Every request, best matches first.',
   high: 'Strong fit for the job. Review these first.',
   medium: 'Decent fit, worth a look.',
   low: 'Weak fit for this role.',
-  incomplete: 'Profile or resume missing, or no job attached, so they cannot be scored yet.',
+  incomplete: 'Profile or resume missing, so they cannot be scored yet.',
+  nojob: 'General requests with no opening attached. Judge these by readiness and profile.',
 };
 
 export default function SmartInbox() {
@@ -57,7 +58,7 @@ export default function SmartInbox() {
       <div className="flex flex-wrap items-center gap-2 mb-2">
         {TABS.map((t) => (
           <button key={t} onClick={() => setTab(t)} className={`btn-pop px-4 py-1.5 rounded-full border text-sm capitalize focus-ring ${tab === t ? 'bg-ink text-paper border-ink' : 'border-line text-ink/70 hover:border-ink'}`}>
-            {t === 'all' ? 'All' : `${t} match`.replace('incomplete match', 'Incomplete')} ({counts[t]})
+            {t === 'all' ? 'All' : t === 'nojob' ? 'No job linked' : t === 'incomplete' ? 'Incomplete' : `${t} match`} ({counts[t]})
           </button>
         ))}
       </div>

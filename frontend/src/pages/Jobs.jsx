@@ -2,16 +2,18 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../api/axios';
 import MatchBadge from '../components/MatchBadge';
+import ImproveMatch from '../components/ImproveMatch';
 
 export default function Jobs() {
   const [items, setItems] = useState([]);
   const [hasResume, setHasResume] = useState(true);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(null);
+  const [improve, setImprove] = useState(null);
 
-  useEffect(() => {
+  const load = () =>
     api.get('/jobs').then((res) => { setItems(res.data.jobs); setHasResume(res.data.hasResume); }).finally(() => setLoading(false));
-  }, []);
+  useEffect(() => { load(); }, []);
 
   return (
     <div className="max-w-3xl mx-auto px-6 py-14">
@@ -52,9 +54,14 @@ export default function Jobs() {
                 <button onClick={() => setOpen(open === job._id ? null : job._id)} className="text-ink/60 hover:text-ink underline underline-offset-2">
                   {open === job._id ? 'Hide details' : 'Why this score?'}
                 </button>
+                <button onClick={() => setImprove(improve === job._id ? null : job._id)} className="text-signal underline underline-offset-2">
+                  {improve === job._id ? 'Hide' : 'Improve my match'}
+                </button>
                 <Link to={`/referrals?jobId=${job._id}`} className="btn-pop px-4 py-1.5 rounded-full bg-signal text-paper hover:bg-signal/90 focus-ring">Request referral</Link>
                 {job.applyLink && <a href={job.applyLink} target="_blank" rel="noreferrer" className="text-ink/60 hover:text-ink underline underline-offset-2">Apply link</a>}
               </div>
+
+              {improve === job._id && <ImproveMatch jobId={job._id} onProfileChanged={load} />}
 
               {open === job._id && (
                 <div className="mt-4 pt-4 border-t border-line text-sm text-ink/70 animate-fade-slide-up">

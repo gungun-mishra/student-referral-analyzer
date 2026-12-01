@@ -6,6 +6,7 @@ const { computeMatch } = require('../utils/matching');
 const { isRevealed, stripContact } = require('../utils/contact');
 const { STATUSES, NEXT, studentMessage } = require('../utils/status');
 const { notify } = require('../utils/notify');
+const { cleanText } = require('../utils/text');
 
 const createReferral = async (req, res) => {
   try {
@@ -21,6 +22,9 @@ const createReferral = async (req, res) => {
       jobTitle = job.title;
       company = job.company;
     }
+
+    jobTitle = cleanText(jobTitle);
+    company = cleanText(company);
 
     if (!employeeId || !resumeId || !jobTitle || !company) {
       return res.status(400).json({ message: 'employeeId, resumeId, jobTitle and company are required' });
@@ -92,7 +96,7 @@ const getMyReferrals = async (req, res) => {
         o.match = { score: m.score, category: m.category, matchedSkills: m.matchedSkills, missingSkills: m.missingSkills };
       } else {
         // A general request with no job attached cannot be scored against anything.
-        o.match = { score: r.matchScore ?? 0, category: 'incomplete', matchedSkills: [], missingSkills: [], reason: 'No job attached to this request' };
+        o.match = { score: null, category: 'nojob', matchedSkills: [], missingSkills: [], reason: 'No job attached to this request, so there is no match score. Check their readiness and profile instead.' };
       }
       if (o.resume) delete o.resume.extractedText;
     }

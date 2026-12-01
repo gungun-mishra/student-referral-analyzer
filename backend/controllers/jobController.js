@@ -3,6 +3,7 @@ const User = require('../models/User');
 const Resume = require('../models/Resume');
 const Invitation = require('../models/Invitation');
 const { computeMatch } = require('../utils/matching');
+const { cleanText } = require('../utils/text');
 
 const cleanSkills = (skills) =>
   (Array.isArray(skills) ? skills : String(skills || '').split(','))
@@ -34,16 +35,16 @@ async function latestResumeMap(studentIds) {
 const createJob = async (req, res) => {
   try {
     const { company, title, skills, minExperience, description, location, deadline, applyLink } = req.body;
-    if (!title) return res.status(400).json({ message: 'title is required' });
+    if (!cleanText(title)) return res.status(400).json({ message: 'title is required' });
 
     const job = await Job.create({
       employee: req.user._id,
-      company: company || req.user.company,
-      title,
+      company: cleanText(company || req.user.company),
+      title: cleanText(title),
       skills: cleanSkills(skills),
       minExperience: Number(minExperience) || 0,
       description,
-      location,
+      location: cleanText(location),
       deadline: endOfDay(deadline),
       applyLink,
     });
@@ -65,7 +66,7 @@ const updateJob = async (req, res) => {
   if (!job) return res.status(404).json({ message: 'Job not found' });
 
   ['company', 'title', 'description', 'location', 'applyLink', 'isActive'].forEach((k) => {
-    if (req.body[k] !== undefined) job[k] = req.body[k];
+    if (req.body[k] !== undefined) job[k] = ['company', 'title', 'location'].includes(k) ? cleanText(req.body[k]) : req.body[k];
   });
   if (req.body.deadline !== undefined) job.deadline = endOfDay(req.body.deadline);
   if (req.body.skills !== undefined) job.skills = cleanSkills(req.body.skills);

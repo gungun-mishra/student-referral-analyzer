@@ -1,6 +1,8 @@
 const pdfParse = require('pdf-parse');
 const Resume = require('../models/Resume');
 const Referral = require('../models/Referral');
+const Invitation = require('../models/Invitation');
+const { REVEAL_STATUSES } = require('../utils/contact');
 const { analyzeResumeWithGemini, tailorResumeWithGemini, analyzeReadinessWithGemini } = require('../utils/geminiService');
 
 const uploadResume = async (req, res) => {
@@ -40,7 +42,10 @@ const uploadResume = async (req, res) => {
     const { fileData, extractedText: _omit, ...safeResume } = resume.toObject();
     res.status(201).json({ resume: safeResume });
   } catch (err) {
-    res.status(500).json({ message: 'Resume upload/analysis failed', error: err.message });
+    console.error('[resume upload] failed:', err);
+    // Show the real reason on the page (trimmed), so a failure can be diagnosed without digging through logs.
+    const reason = String(err?.message || 'unknown error').replace(/\s+/g, ' ').slice(0, 200);
+    res.status(500).json({ message: `Resume upload/analysis failed: ${reason}`, error: err.message });
   }
 };
 
@@ -49,61 +54,39 @@ const getMyResumes = async (req, res) => {
   res.json({ resumes });
 };
 
+// A resume holds the student's email, phone and LinkedIn, so it follows the same rule as contact details:
+// the student themselves, an admin, or an employee who has accepted a request/invitation with that student.
+// Checked on the server for every resume route; hiding a button is not enough.
+async function canAccessResume(user, resume) {
+  if (resume.student.toString() === user._id.toString()) return true;
+  if (user.role === 'admin') return true;
+  if (user.role !== 'employee') return false;
+  const viaReferral = await Referral.exists({ student: resume.student, employee: user._id, status: { $in: REVEAL_STATUSES } });
+  if (viaReferral) return true;
+  return !!(await Invitation.exists({ student: resume.student, employee: user._id, status: 'accepted' }));
+}
+
+const NOT_YET = 'This resume unlocks once the student\'s referral request or your invitation is accepted.';
+
 const getResumeById = async (req, res) => {
   const resume = await Resume.findById(req.params.id).select('-fileData');
   if (!resume) return res.status(404).json({ message: 'Resume not found' });
 
-  const isOwner = resume.student.toString() === req.user._id.toString();
-  const isPrivileged = ['employee', 'admin'].includes(req.user.role);
-  if (!isOwner && !isPrivileged) return res.status(403).json({ message: 'Not authorized to view this resume' });
+  if (!(await canAccessResume(req.user, resume))) return res.status(403).json({ message: NOT_YET });
 
   res.json({ resume });
 };
 
 const downloadResumeFile = async (req, res) => {
-  try {
-    const resume = await Resume.findById(req.params.id);
+  const resume = await Resume.findById(req.params.id);
+  if (!resume) return res.status(404).json({ message: 'Resume not found' });
 
-    if (!resume) {
-      return res.status(404).json({ message: 'Resume not found' });
-    }
+  if (!(await canAccessResume(req.user, resume))) return res.status(403).json({ message: NOT_YET });
 
-    const isOwner =
-      resume.student.toString() === req.user._id.toString();
-
-    const isAdmin = req.user.role === 'admin';
-
-    if (!isOwner && !isAdmin) {
-      if (req.user.role !== 'employee') {
-        return res.status(403).json({
-          message: 'Not authorized to view this resume',
-        });
-      }
-
-      const acceptedReferral = await Referral.findOne({
-        resume: resume._id,
-        employee: req.user._id,
-        status: 'accepted',
-      });
-
-      if (!acceptedReferral) {
-        return res.status(403).json({
-          message: 'Resume access is available only after accepting the referral request.',
-        });
-      }
-    }
-
-    res.set('Content-Type', 'application/pdf');
-    res.set('Content-Disposition', `inline; filename="${resume.fileName}"`);
-    res.send(resume.fileData);
-
-  } catch (err) {
-    console.error('Download resume error:', err);
-
-    res.status(500).json({
-      message: 'Failed to access resume',
-    });
-  }
+  res.set('Content-Type', 'application/pdf');
+  res.set('Content-Disposition', `inline; filename*=UTF-8''${encodeURIComponent(resume.fileName)}`);
+  res.set('X-Content-Type-Options', 'nosniff');
+  res.send(resume.fileData);
 };
 
 const tailorResume = async (req, res) => {

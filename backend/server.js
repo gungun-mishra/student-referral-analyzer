@@ -11,6 +11,7 @@ const jobRoutes = require('./routes/jobRoutes');
 const profileRoutes = require('./routes/profileRoutes');
 const notificationRoutes = require('./routes/notificationRoutes');
 const invitationRoutes = require('./routes/invitationRoutes');
+const assessmentRoutes = require('./routes/assessmentRoutes');
 
 const app = express();
 connectDB();
@@ -28,6 +29,7 @@ app.use('/api/jobs', jobRoutes);
 app.use('/api/profile', profileRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/invitations', invitationRoutes);
+app.use('/api/assessments', assessmentRoutes);
 
 app.use((req, res) => res.status(404).json({ message: 'Route not found' }));
 app.use((err, req, res, next) => {

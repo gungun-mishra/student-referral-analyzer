@@ -5,6 +5,7 @@ const Referral = require('../models/Referral');
 const Invitation = require('../models/Invitation');
 const { REVEAL_STATUSES, normalizeLinkedin, stripContact } = require('../utils/contact');
 const { computeMatch } = require('../utils/matching');
+const SkillAssessment = require('../models/SkillAssessment');
 
 const list = (v) => (Array.isArray(v) ? v : String(v || '').split(',')).map((s) => String(s).trim()).filter(Boolean);
 
@@ -80,7 +81,17 @@ const getCandidateProfile = async (req, res) => {
   const studentOut = student.toObject();
   if (!revealed) stripContact(studentOut);
 
-  res.json({ student: studentOut, resume, resumeCount: resumes.length, job, match, contactRevealed: revealed });
+  // Best finished quiz result per skill (self-check quizzes, not proctored).
+  const finished = await SkillAssessment.find({ student: student._id, status: 'completed' }).select('skill score total completedAt').sort({ completedAt: -1 });
+  const bySkill = new Map();
+  finished.forEach((a) => {
+    const k = a.skill.toLowerCase();
+    const cur = bySkill.get(k);
+    if (!cur || a.score > cur.score) bySkill.set(k, { skill: a.skill, score: a.score, total: a.total, completedAt: a.completedAt });
+  });
+  const assessments = [...bySkill.values()];
+
+  res.json({ student: studentOut, resume, resumeCount: resumes.length, job, match, contactRevealed: revealed, assessments });
 };
 
 module.exports = { getProfile, updateProfile, getCandidateProfile };

@@ -246,4 +246,46 @@ function localReadinessFallback(resumeText) {
   };
 }
 
-module.exports = { analyzeResumeWithGemini, tailorResumeWithGemini, analyzeReadinessWithGemini, generate, explainError, MODEL_CHAIN };
+// Skill self-check quiz: 5 multiple-choice questions on one skill, for an entry-level candidate.
+async function generateSkillQuiz(skill) {
+  const prompt = `You write fair technical screening questions for fresher / intern candidates.
+Write exactly 5 multiple-choice questions that test practical, working knowledge of: "${skill}".
+Rules:
+- Mix easy and medium difficulty. No trick questions, no questions about version trivia or history.
+- Each question has exactly 4 distinct options and exactly ONE correct option.
+- Spread the correct answer position across the questions (do not always use the same position).
+- Give a one-sentence explanation of why the correct option is right.
+Return ONLY valid JSON, no markdown, in this exact shape:
+{"questions":[{"question":"...","options":["...","...","...","..."],"correctIndex":0,"explanation":"..."}]}`;
+  return parseJson(await generate(prompt, { json: true }));
+}
+
+// Rewrites a resume for ONE job. It may only rearrange and re-word what the resume already says.
+async function tailorResumeForJob(resumeText, job) {
+  const clip = (v, n) => String(v || '').replace(/\s+/g, ' ').trim().slice(0, n);
+  const prompt = `You are a careful resume editor helping a student apply to one specific job.
+
+JOB
+Title: ${clip(job.title, 120)}
+Company: ${clip(job.company, 120)}
+Required skills: ${(job.skills || []).map((x) => clip(x, 40)).join(', ')}
+Description: ${clip(job.description, 3000)}
+
+STRICT RULES (never break these)
+1. Use ONLY facts that are already in the resume below. Do NOT invent employers, projects, dates, degrees, numbers, tools or skills.
+2. If a required skill does not appear anywhere in the resume, do NOT add it. List it under "notInResume" instead.
+3. Where a bullet has no measurable result, write a placeholder like [X%] or [N users] for the student to fill in with real data. Never make up a number.
+4. Do what tailoring honestly allows: put the most relevant projects and skills first, mirror the job's own wording for things the resume really shows (for example "REST APIs" vs "RESTful services"), tighten weak bullets, and write a 2 to 3 sentence summary aimed at this role.
+5. Keep contact details exactly as they are. Plain text only, with section headings in capitals, one page of content.
+
+Return ONLY valid JSON, no markdown, in this exact shape:
+{"tailoredResume":"<the full rewritten resume as plain text>","keyChanges":["<short description of one change you made>","..."],"notInResume":["<required skill that the resume does not show>","..."]}
+
+RESUME
+"""
+${String(resumeText || '').slice(0, 15000)}
+"""`;
+  return parseJson(await generate(prompt, { json: true }));
+}
+
+module.exports = { analyzeResumeWithGemini, tailorResumeWithGemini, analyzeReadinessWithGemini, generateSkillQuiz, tailorResumeForJob, generate, explainError, MODEL_CHAIN };

@@ -15,6 +15,7 @@ import Profile from './pages/Profile';
 import Jobs from './pages/Jobs';
 import EmployeeJobs from './pages/EmployeeJobs';
 import Candidates from './pages/Candidates';
+import SkillQuiz from './pages/SkillQuiz';
 
 export default function App() {
   return (
@@ -28,6 +29,7 @@ export default function App() {
         <Route path="/employee" element={<ProtectedRoute roles={['employee']}><EmployeeDashboard /></ProtectedRoute>} />
         <Route path="/admin" element={<ProtectedRoute roles={['admin']}><AdminDashboard /></ProtectedRoute>} />
         <Route path="/profile" element={<ProtectedRoute roles={['student']}><Profile /></ProtectedRoute>} />
+        <Route path="/quiz" element={<ProtectedRoute roles={['student']}><SkillQuiz /></ProtectedRoute>} />
         <Route path="/jobs" element={<ProtectedRoute roles={['student']}><Jobs /></ProtectedRoute>} />
         <Route path="/employee/jobs" element={<ProtectedRoute roles={['employee']}><EmployeeJobs /></ProtectedRoute>} />
         <Route path="/employee/jobs/:id/candidates" element={<ProtectedRoute roles={['employee']}><Candidates /></ProtectedRoute>} />
